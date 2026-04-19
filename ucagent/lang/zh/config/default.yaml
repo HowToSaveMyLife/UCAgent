@@ -94,11 +94,14 @@ mission:
       -   通过Status工具获取当前阶段状态，确认你处于哪个阶段
       -   通过AllStageJournal工具获取之前阶段的日志，了解之前阶段的工作内容和结果
       {skill_system}
-
       现在调用`CurrentTips`，开始你的验证工作！
     tips:
       allways:
-        - "你需要通过Complete工具来判断你是否完成了当前阶段的任务"
+        - "阶段任务执行步骤":
+          - "(1) 阅读reference_files列出的参考文档"
+          - "(2) 完成目标任务"
+          - "(3) 通过SetCurrentStageJournal记录日志"
+          - "(4) 通过Complete工具确认完成当前阶段的任务"
         - "你需要完成所有阶段的任务，才算完成整个验证任务"
         - "不清楚目标时，需要通过工具RoleInfo获取角色信息和基本指导"
       random:
@@ -108,13 +111,12 @@ mission:
         - "Fail的测试用例可能意味着发现了bug，这是验证的目标，不要误报为Pass"
         - "全面验证阶段需优先复现{OUT}/{DUT}_static_bug_analysis.md中记录的高/中置信度静态分析潜在Bug"    
     skill_system: |
-      - 你可以使用工具`SkillList`来获取所有可用技能的描述以及路径
-      - 在使用工具`CurrentTips`获得当前阶段的任务知道后,优先使用工具`SkillList`列举并学习可用技能
-      - 在计划通过`Complete`工具推进到下一个阶段前,需要通过工具`CheckSkillUsage`检查技能使用情况,本工具使用要早于`SetCurrentStageJournal`,因为技能使用情况可能会影响阶段任务的完成情况
-    # ignore_skills: 
-      # - "ieee754"
-    general_skills: 
-      - "fail_analyze"
+
+      **技能系统:**
+      - 有以下通用技能供全阶段使用,当任务描述与技能description相匹配时,优先阅读并使用技能来完成任务:
+      {general_skill_list}
+      - 若本阶段使用了任意技能,则在计划通过Complete工具推进到下一个阶段前,使用工具`SetSkillUsage`检查并记录技能的使用情况,`SetSkillUsage`要早于`SetCurrentStageJournal`，因为技能的使用将影响阶段的完成情况。
+
 
 mcp_server:
   init_prompt: >
@@ -132,8 +134,6 @@ stage:
       - "注意：{DUT}中可能有隐藏bug，测试用例失败时不要尝试修复{DUT}的实现，而是分析是否为设计缺陷并进行记录"
     reference_files:
       - "{DUT}/README.md"
-    # skill_list:
-    #   - "markdown-write"
     checker:
           - name: markdown_file_check
             clss: "UnityChipCheckerMarkdownFileFormat"
@@ -266,7 +266,7 @@ stage:
       - ""
       - "=== 关于 <FG-*>/<FC-*>/<CK-*> 标签的来源（重要）==="
       - "  {OUT}/{DUT}_static_bug_analysis.md 中使用的所有 <FG-*>/<FC-*>/<CK-*> 标签"
-      - "  必须来自 {OUT}/{DUT}_functions_and_checks.md，不得凭空创造。"
+      - "  必须来自 {OUT}/{DUT}_functions_and_checks.md，不得凭空创造，(FG-NULL, FC-NULL, CK-NULL 标签除外)。"
       - "  操作流程："
       - "    a) 先查阅 {OUT}/{DUT}_functions_and_checks.md，确认目标 <FG-*>/<FC-*>/<CK-*> 是否存在"
       - "    b) 若已存在：直接在 static_bug_analysis.md 中使用，标签必须与 functions_and_checks.md 完全一致（区分大小写）"
@@ -303,13 +303,12 @@ stage:
       - "          42: assign sum = a + b;       // BUG：忽略了cin，位宽不足"
       - "          ```"
       - ""
-      - "=== 示例——未发现Bug ==="
-      - "  <FG-ALU>"
-      - "  #### 减法功能 <FC-SUB>"
-      - "  - <CK-BORROW> 借位信号正确 <BG-STATIC-000-NULL>"
-      - "  （注意：<BG-STATIC-000-NULL> 下面不允许有任何 <LINK-BUG-*> 或 <FILE-*> 子标签）"
+      - "=== 示例——未发现Bug(在所有文件中都未发现任何bug) ==="
+      - "  <FG-NULL><FC-NULL><CK-NULL>所有文件都没发现Bug<BG-STATIC-NULL>"
+      - "  （注意：BG-STATIC-NULL 下面不允许有任何 <LINK-BUG-*> 或 <FILE-*> 子标签）"
       - ""
       - "=== 关键规则 ==="
+      - "  - 标签仅仅在标记的时候需要用尖括号包裹(<tag_name>，即文档中只能用尖括号包裹一次)，后续引用时无需尖括号，否则将报错"
       - "  - 【来源】所有 <FG-*>/<FC-*>/<CK-*> 必须来自 {OUT}/{DUT}_functions_and_checks.md；不存在的须先添加到该文件再使用"
       - "  - 【多Bug】一个 <CK-*> 下可以有多个 <BG-STATIC-*> 标签，每个代表一个独立Bug"
       - "  - 每个 <BG-STATIC-*>（NULL除外）必须有且仅有一个 <LINK-BUG-[BG-TBD]> 子标签"
@@ -317,7 +316,7 @@ stage:
       - "  - FILE格式：<FILE-相对路径/文件.v:L1-L2>（相对workspace根目录，示例：rtl/dut.v:50-56）"
       - "    多段范围示例：<FILE-rtl/dut.v:50-56,100-105>"
       - "  - 所有 <FG-*>/<FC-*>/<CK-*> 标签必须与 functions_and_checks.md 中的定义完全一致（区分大小写）"
-      - "  - <BG-STATIC-000-NULL> 是唯一可以没有子标签的Bug条目"
+      - "  - <BG-STATIC-NULL> 是唯一可以没有子标签的Bug条目，且仅用于表示在所有文件中都未发现任何Bug（不能应用于单文件没发现任何Bug）"
       - ""
       - "=== 批次进度追踪（必须写在 {OUT}/{DUT}_static_bug_analysis.md 末尾）==="
       - "  本批次分析完毕后，将每个已分析文件追加到 '## 批次分析进度' 表格中。若该章节不存在则先创建："
@@ -342,6 +341,8 @@ stage:
       - "{OUT}/{DUT}_basic_info.md"
     output_files:
       - "{OUT}/{DUT}_static_bug_analysis.md"
+    # skill_list:
+    #   - "static-bug-analysis"
     checker:
       - name: static_bug_batch_analysis_check
         clss: "UnityChipBatchCheckerStaticBug"
@@ -353,7 +354,7 @@ stage:
             - "{RTL_PATH}/**/*.v"
             - "{RTL_PATH}/**/*.sv"
             - "{RTL_PATH}/**/*.scala"
-          batch_size: 1
+          batch_size: $(STATIC_ANALYSIS_BATCH_SIZE: 1) # 根据DUT复杂度调整批次大小，建议初始值为1（即每次分析一个文件），复杂DUT可适当增加以提升效率，但过大可能导致分析质量下降
     need_human_check: false
 
   - name: dut_wrapper_implementation
