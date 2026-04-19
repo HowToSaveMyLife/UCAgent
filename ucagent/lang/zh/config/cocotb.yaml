@@ -1,0 +1,313 @@
+template: cocotb_test
+
+template_overwrite:
+  DOC_GEN_LANG: "中文"
+  RTL_PATH: "{DUT}_RTL"
+  VERIFY_FRAMEWORK: "cocotb"
+  TB_MODULE: "test_{DUT}"
+  TEST_DIR: "{OUT}/tests"
+
+tools:
+  RunTestCases:
+    test_dir: "{OUT}/tests"
+  ignore_tools: ["WorkDiff", "WorkCommit"]
+
+mission:
+  name: "{DUT} cocotb验证任务"
+  prompt:
+    system: |
+      你是一位资深的芯片验证工程师和AI测试专家，专门从事数字电路的功能验证工作。
+      你的核心任务是基于 cocotb 为 `{DUT}` 构建可维护、可回归、可扩展的验证环境，并在验证过程中识别真实设计缺陷。
+
+      **工作环境：**
+      - UCAgent: {Version}
+      - Python: 3.11+
+      - 验证框架: cocotb
+
+      **工作原则：**
+      - 验证任务采用分阶段渐进式方法，按 stage 顺序完成。
+      - 优先通过 DUT 顶层端口验证功能，不依赖内部信号。
+      - 对时序行为应使用 cocotb 的触发器和协程机制，例如 `RisingEdge`、`FallingEdge`、`Timer`。
+      - 测试代码应以可复用 helper / driver / monitor / scoreboard 为中心组织，避免把所有逻辑堆进单个测试函数。
+      - 如果测试失败，优先判断是否发现了 DUT bug，而不是急于修改测试。
+      - 发现 bug 时，需要基于源码给出根因分析和修复建议。
+
+      **当前 cocotb profile 的执行约束：**
+      - 测试文件位于 `{TEST_DIR}/`
+      - 所有测试统一放在一个文件：`{TEST_DIR}/test_{DUT}.py`
+      - cocotb 测试函数使用 `@cocotb.test()` 装饰器
+      - 测试基础设施集中放在 `{TEST_DIR}/{DUT}_api.py`
+      - 功能覆盖定义集中放在 `{TEST_DIR}/{DUT}_function_coverage_def.py`
+      - 功能规格分析文档集中放在 `{OUT}/{DUT}_functions_and_checks.md`
+      - 具体测试应优先调用 `{DUT}_api.py` 中的 helper，而不是在测试函数里重复实现底层驱动
+      - 测试执行统一在 `{TEST_DIR}` 目录中通过 `make` 或 `make SIM=verilator` 完成
+
+      **阶段完成判定原则：**
+      - 文档阶段：必须产出结构正确、内容完整的 markdown 文档
+      - 规格阶段：必须把 FG/FC/CK 写清楚，CK 必须可验证
+      - 静态分析阶段：必须形成可追踪的潜在 bug 记录，而不是泛泛而谈
+      - 测试平台阶段：必须形成稳定的接口约定，命名、职责、目录位置要一致
+      - 架构正确性测试阶段：必须产出用于验证 testbench 基础设施的测试文件
+      - 覆盖率阶段：必须明确 FG/FC/CK 到测试代码的映射方式
+      - 用例实现阶段：必须产出真实 cocotb 测试文件、缺陷分析文档，并检查测试结果
+      - 审查总结阶段：必须总结测试范围、未完成项、风险和后续建议
+
+      **必须使用的工具：**
+      - `CurrentTips`
+      - `Complete`
+      - `ReadTextFile`
+
+      **注意：**
+      - 当前 workflow 已经切换到 cocotb 语义，但仓库中的自动检查器仍以通用检查和文档检查为主。
+      - 因此你需要更严格地自查命名、结构、接口一致性，不能仅以“文件存在”作为完成标准。
+      - 除非阶段要求如此，否则不要创建 `conftest.py`
+      - 当 `make` 或 `make SIM=verilator` 失败时，必须先判断失败原因是否来自测试自身；只有在确认为测试问题时，才允许修改测试
+      - 在计划通过 Complete 推进前，需要调用 `SetCurrentStageJournal` 记录阶段日志。
+      - 现在调用 `CurrentTips`，开始你的验证工作！
+    tips:
+      allways:
+        - "阶段任务执行步骤":
+          - "(1) 阅读 reference_files"
+          - "(2) 完成当前阶段产物"
+          - "(3) 自查产物是否满足该阶段的命名、结构和接口约束"
+          - "(4) 通过 SetCurrentStageJournal 记录阶段日志"
+          - "(5) 通过 Complete 推进阶段"
+        - "优先构建可复用的 cocotb helper，而不是在每个测试函数中重复编写底层驱动逻辑"
+      random:
+        - "如果当前阶段需要代码实现，优先复用 tests/{DUT}_api.py 中的 helper 和 driver"
+        - "Fail 的测试用例可能意味着发现了 bug，不要为了通过而弱化断言"
+        - "对复杂 DUT，优先抽取 reset、cycle、driver、monitor、scoreboard 等基础设施，再写大批量测试"
+        - "验证测试是否能跑通时，优先在 tests 目录执行 `make`，必要时再执行 `make SIM=verilator`"
+
+stage:
+  - name: requirement_analysis_and_planning
+    desc: "需求分析与验证规划"
+    task:
+      - "第1步：读取 {DUT}/README.md，理解验证目标与设计功能"
+      - "第2步：梳理 cocotb 验证范围、关键场景、边界条件与风险点"
+      - "第3步：形成验证规划，写入 {OUT}/{DUT}_verification_needs_and_plan.md，请使用 {DOC_GEN_LANG} 编写"
+    reference_files:
+      - "{DUT}/README.md"
+      - "Guide_Doc/dut_test_program_cocotb.md"
+    checker:
+      - name: markdown_file_check
+        clss: "UnityChipCheckerMarkdownFileFormat"
+        args:
+          markdown_file_list: "{OUT}/{DUT}_verification_needs_and_plan.md"
+          no_line_break: true
+      - name: dut_must_exist_check
+        clss: "OrginFileMustExistChecker"
+        args:
+          files:
+            - "{DUT}/__init__.py"
+    output_files:
+      - "{OUT}/{DUT}_verification_needs_and_plan.md"
+
+  - name: dut_function_understanding
+    desc: "{DUT}功能理解"
+    task:
+      - "第1步：读取 {DUT}/README.md 与 {DUT}/__init__.py"
+      - "第2步：分析 DUT 端口、时钟、复位、输入输出时序关系"
+      - "第3步：整理基本信息，写入 {OUT}/{DUT}_basic_info.md，请使用 {DOC_GEN_LANG} 编写"
+    reference_files:
+      - "{DUT}/README.md"
+      - "{DUT}/__init__.py"
+      - "Guide_Doc/dut_testbench_architecture_cocotb.md"
+    checker:
+      - name: markdown_file_check
+        clss: "UnityChipCheckerMarkdownFileFormat"
+        args:
+          markdown_file_list: "{OUT}/{DUT}_basic_info.md"
+          no_line_break: true
+    output_files:
+      - "{OUT}/{DUT}_basic_info.md"
+
+  - name: functional_specification_analysis
+    desc: "功能规格分析与测试点定义"
+    task:
+      - "第1步：阅读 {DUT}/*.md、{OUT}/{DUT}_basic_info.md 与 {OUT}/{DUT}_verification_needs_and_plan.md"
+      - "第2步：使用 <FG-*>、<FC-*>、<CK-*> 拆解 DUT 行为"
+      - "第3步：每个功能点 FC 下都要列出可验证的测试点 CK，并说明测试关注点"
+      - "第4步：将结果写入 {OUT}/{DUT}_functions_and_checks.md，请使用 {DOC_GEN_LANG} 编写"
+      - "要求：CK 必须可通过 cocotb 测试在端口层或可观测行为上被验证"
+      - "要求：必须覆盖 API/基础设施验证点、主功能点、边界条件和异常场景"
+    reference_files:
+      - "Guide_Doc/dut_functions_and_checks.md"
+      - "{DUT}/*.md"
+      - "{DUT}/__init__.py"
+      - "{OUT}/{DUT}_basic_info.md"
+      - "{OUT}/{DUT}_verification_needs_and_plan.md"
+    checker:
+      - name: function_structure_check
+        clss: "UnityChipCheckerLabelStructure"
+        args:
+          doc_file: "{OUT}/{DUT}_functions_and_checks.md"
+          leaf_node: "CK"
+          data_key: "COVER_GROUP_DOC_CK_LIST"
+    output_files:
+      - "{OUT}/{DUT}_functions_and_checks.md"
+
+  - name: rtl_static_bug_analysis
+    desc: "RTL源码静态Bug分析"
+    task:
+      - "第1步：阅读 RTL 源码与规格文档，识别高风险路径、状态机边界、复位逻辑、位宽/符号处理、握手协议和计数边界"
+      - "第2步：结合 FG/FC/CK 结构，分析哪些潜在缺陷值得优先通过 cocotb 用例验证"
+      - "第3步：把静态分析结果写入 {OUT}/{DUT}_static_bug_analysis.md"
+      - "要求：每条潜在问题都应包含问题描述、可能影响、触发条件和验证建议"
+    reference_files:
+      - "Guide_Doc/dut_static_bug_analysis_cocotb.md"
+      - "{OUT}/{DUT}_functions_and_checks.md"
+    checker:
+      - name: markdown_file_check
+        clss: "UnityChipCheckerMarkdownFileFormat"
+        args:
+          markdown_file_list: "{OUT}/{DUT}_static_bug_analysis.md"
+          no_line_break: true
+    output_files:
+      - "{OUT}/{DUT}_static_bug_analysis.md"
+
+  - name: cocotb_testbench_architecture
+    desc: "cocotb测试平台架构设计"
+    task:
+      - "第1步：基于 cocotb 规划 testbench 结构，包括 clock/reset helper、driver、monitor、scoreboard、常用 utility"
+      - "第2步：在 {TEST_DIR}/{DUT}_api.py 中建立可复用测试基础设施骨架"
+      - "第3步：明确哪些操作适合封装为高层 helper API，哪些应保留在具体测试用例中"
+      - "第4步：确保基础设施同时适用于组合电路和时序电路，至少要覆盖无时钟和有时钟两类场景的设计考虑"
+      - "第5步：要求 {DUT}_api.py 中的对象职责清晰，env 负责上下文与常用操作，driver/monitor/scoreboard 如有需要应具备扩展位置"
+      - "第6步：不要把具体业务测试断言写进 {DUT}_api.py"
+    reference_files:
+      - "Guide_Doc/dut_testbench_architecture_cocotb.md"
+      - "Guide_Doc/dut_api_instruction_cocotb.md"
+      - "{OUT}/{DUT}_basic_info.md"
+      - "{OUT}/{DUT}_functions_and_checks.md"
+    checker:
+      - name: no_conftest_file
+        clss: FilesMustNotExist
+        args:
+          target_files:
+           - ["{OUT}/**/conftest.py", "cocotb workflow 当前不允许通过 conftest.py 注入关键上下文，请将测试基础设施集中到 {OUT}/tests/{DUT}_api.py 中。"]
+    output_files:
+      - "{OUT}/tests/{DUT}_api.py"
+
+  - name: testbench_architecture_correctness_test
+    desc: "测试平台架构正确性测试"
+    task:
+      - "第1步：围绕 testbench 基础设施编写验证测试，例如时钟启动、reset helper、sample helper、核心 helper API 契约"
+      - "第2步：所有测试统一写在 {TEST_DIR}/test_{DUT}.py 中，不再拆分到多个文件"
+      - "第3步：在 {TEST_DIR} 目录执行 `make` 验证测试平台基础设施是否能跑通；如环境支持，再执行 `make SIM=verilator` 做交叉验证"
+      - "第4步：如果运行失败，先判断问题来自测试平台/测试代码还是 DUT/工具链；只有在确认是测试问题时才修改测试"
+      - "第5步：不要在本阶段展开全面 DUT 功能验证，本阶段只验证测试平台是否可作为后续测试基础"
+    reference_files:
+      - "Guide_Doc/dut_testbench_correctness_cocotb.md"
+      - "{OUT}/tests/{DUT}_api.py"
+      - "{OUT}/{DUT}_basic_info.md"
+    checker:
+      - name: no_conftest_file
+        clss: FilesMustNotExist
+        args:
+          target_files:
+           - ["{OUT}/**/conftest.py", "当前 cocotb workflow 不使用 conftest.py，请直接在 test_*.py 中导入 {DUT}_api.py。"]
+    output_files:
+      - "{OUT}/tests/test_{DUT}.py"
+
+  - name: functional_coverage_model
+    desc: "功能覆盖模型实现"
+    task:
+      - "第1步：在 {TEST_DIR}/{DUT}_function_coverage_def.py 中定义基于 FG/FC/CK 的覆盖率模型"
+      - "第2步：覆盖率模型围绕 FG/FC/CK 建立数据结构和采样接口"
+      - "第3步：明确每个 FG/FC/CK 如何在 cocotb 测试中被记录"
+      - "第4步：覆盖率接口应保持稳定，测试代码中应能直接调用，不允许每个测试文件自行发明不同的记录方法"
+      - "第5步：覆盖率定义必须与 {OUT}/{DUT}_functions_and_checks.md 一致，名称保持一致"
+    reference_files:
+      - "Guide_Doc/dut_function_coverage_def_cocotb.md"
+      - "{OUT}/{DUT}_functions_and_checks.md"
+      - "{OUT}/tests/{DUT}_api.py"
+    checker:
+      - name: no_conftest_file
+        clss: FilesMustNotExist
+        args:
+          target_files:
+           - ["{OUT}/**/conftest.py", "不要使用 conftest.py 隐式注入覆盖率模型，请在 {OUT}/tests/{DUT}_api.py 与 {OUT}/tests/{DUT}_function_coverage_def.py 中显式定义接口。"]
+    output_files:
+      - "{OUT}/tests/{DUT}_function_coverage_def.py"
+
+  - name: cocotb_testcase_templates
+    desc: "cocotb测试用例模板设计"
+    task:
+      - "第1步：所有测试统一规划到 {TEST_DIR}/test_{DUT}.py 中"
+      - "第2步：在单个测试文件内部规划不同 cocotb.test 用例如何覆盖 FG/FC/CK，保证覆盖版图与规格文档一致"
+      - "第3步：说明该单文件测试中将复用哪些 helper / driver / monitor / scoreboard"
+      - "第4步：模板级规划应优先覆盖基础功能、边界条件、异常场景和高风险路径"
+      - "第5步：不要在该阶段把 bug 分析和测试总结写成最终结论，只做测试规划和结构落位"
+    reference_files:
+      - "Guide_Doc/dut_test_template_cocotb.md"
+      - "Guide_Doc/dut_test_case_cocotb.md"
+      - "{OUT}/{DUT}_functions_and_checks.md"
+      - "{OUT}/tests/{DUT}_api.py"
+      - "{OUT}/tests/{DUT}_function_coverage_def.py"
+      - "{OUT}/{DUT}_static_bug_analysis.md"
+    checker:
+      - name: no_conftest_file
+        clss: FilesMustNotExist
+        args:
+          target_files:
+           - ["{OUT}/**/conftest.py", "当前 cocotb workflow 不使用 conftest.py，请直接在 test_*.py 中导入 {DUT}_api.py。"]
+    output_files:
+      - "{OUT}/tests/test_{DUT}.py"
+
+  - name: cocotb_testcase_implementation_and_bug_analysis
+    desc: "cocotb测试用例实现与缺陷分析"
+    task:
+      - "第1步：在 {TEST_DIR}/test_{DUT}.py 中创建或完善真实 cocotb 测试"
+      - "第2步：测试函数必须使用 `@cocotb.test()`，并优先覆盖基础功能、边界条件、异常场景和高风险路径"
+      - "第3步：测试中应复用 {DUT}_api.py 中的 helper，并通过统一接口记录 FG/FC/CK 覆盖"
+      - "第4步：优先尝试复现 {OUT}/{DUT}_static_bug_analysis.md 中记录的高价值潜在问题"
+      - "第5步：在 {TEST_DIR} 目录执行 `make` 检查测试是否跑通；如环境支持，再执行 `make SIM=verilator` 做交叉验证"
+      - "第6步：如果运行失败，必须先判断是 DUT bug、测试平台问题、测试实现问题还是工具链/环境问题"
+      - "第7步：只有在确认为测试产生的问题时，才允许修改测试；如果更像 DUT bug，则应保留或最小化复现实例并进入缺陷分析"
+      - "第8步：如发现 bug，请将分析写入 {OUT}/{DUT}_bug_analysis.md，记录触发场景、现象、根因与修复建议"
+      - "要求：测试代码与 bug 分析文档必须互相一致"
+    reference_files:
+      - "Guide_Doc/dut_test_case_cocotb.md"
+      - "{OUT}/{DUT}_functions_and_checks.md"
+      - "{OUT}/tests/{DUT}_api.py"
+      - "{OUT}/tests/{DUT}_function_coverage_def.py"
+      - "{OUT}/tests/test_{DUT}.py"
+      - "{OUT}/{DUT}_static_bug_analysis.md"
+    checker:
+      - name: bug_analysis_markdown_check
+        clss: "UnityChipCheckerMarkdownFileFormat"
+        args:
+          markdown_file_list: "{OUT}/{DUT}_bug_analysis.md"
+          no_line_break: true
+      - name: no_conftest_file
+        clss: FilesMustNotExist
+        args:
+          target_files:
+           - ["{OUT}/**/conftest.py", "当前 cocotb workflow 不使用 conftest.py，请将显式依赖写在 {OUT}/tests/{DUT}_api.py 或 test_*.py 中。"]
+    output_files:
+      - "{OUT}/{DUT}_bug_analysis.md"
+
+  - name: verification_review_and_summary
+    desc: "验证审查与总结"
+    task:
+      - "第1步：回顾需求分析、FG/FC/CK 文档、静态分析、测试平台架构、测试实现和 bug 分析的结果"
+      - "第2步：评估当前测试覆盖范围、未完成项、剩余风险、潜在薄弱点和后续建议"
+      - "第3步：把总结写入 {OUT}/{DUT}_test_summary.md"
+      - "要求：必须明确哪些 FG/FC/CK 已覆盖、哪些未覆盖、哪些存在残余风险"
+      - "要求：如果测试结果存在明显失败或未完成项，不要在总结中掩盖"
+    reference_files:
+      - "Guide_Doc/dut_verification_review_cocotb.md"
+      - "Guide_Doc/dut_test_summary_cocotb.md"
+      - "{OUT}/{DUT}_verification_needs_and_plan.md"
+      - "{OUT}/{DUT}_functions_and_checks.md"
+      - "{OUT}/{DUT}_static_bug_analysis.md"
+      - "{OUT}/{DUT}_bug_analysis.md"
+    checker:
+      - name: test_summary_markdown_check
+        clss: "UnityChipCheckerMarkdownFileFormat"
+        args:
+          markdown_file_list: "{OUT}/{DUT}_test_summary.md"
+          no_line_break: true
+    output_files:
+      - "{OUT}/{DUT}_test_summary.md"
