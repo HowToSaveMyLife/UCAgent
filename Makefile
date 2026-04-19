@@ -57,6 +57,17 @@ init_%:
 	fi
 	@python3 $(CWD)/$*/example.py || { echo "Error: picker try to generate DUT, but failed.\n"; exit 1; }
 
+init_cocotb_%: CWD = output_cocotb/workspace_$*
+init_cocotb_%:
+	mkdir -p $(CWD)/$*_RTL
+	cp $(SRC)/$*/*.v $(CWD)/$*_RTL/ || true
+	cp $(SRC)/$*/*.sv $(CWD)/$*_RTL/ || true
+	cp $(SRC)/$*/*.vh $(CWD)/$*_RTL/ || true
+	mkdir -p $(CWD)/$*
+	cp $(SRC)/$*/*.md $(CWD)/$*/  || true
+	cp $(SRC)/$*/*.py $(CWD)/$*/  || true
+	touch $(CWD)/$*/__init__.py
+
 test_%: init_%
 	$(CMD) $(CWD)/ $* --config $(CFG) -s -hm --tui -l ${ARGS}
 
@@ -65,6 +76,12 @@ test_with_master_%: init_%
 
 mcp_%: init_%
 	$(CMD) $(CWD)/ $* --config $(CFG) -s -hm --tui --mcp-server-no-file-tools ${ARGS}
+
+
+mcp_cocotb_%: CWD = output_cocotb/workspace_$*
+mcp_cocotb_%: CFG = cocotb.yaml
+mcp_cocotb_%: init_cocotb_%
+	$(CMD) $(CWD)/ $* --config $(CFG) --output cocotb_test -s -hm --tui --mcp-server-no-file-tools --no-embed-tools ${ARGS}	
 
 mcp_with_master_%: init_%
 	$(CMD) $(CWD)/ $* --config $(CFG) -s -hm --tui --mcp-server-no-file-tools --master 127.0.0.1 --export-cmd-api ${ARGS}
